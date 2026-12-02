@@ -1,0 +1,37 @@
+name: Build VST3
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Collect VST3
+        shell: bash
+        run: |
+          mkdir out
+          find build -maxdepth 6 -name "*.vst3" -prune -exec cp -R {} out/ \;
+          ls -la out
+
+      - name: Ad-hoc sign (macOS)
+        if: runner.os == 'macOS'
+        run: codesign --force --deep --sign - out/*.vst3
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EchoRuban-${{ matrix.os }}
+          path: out
